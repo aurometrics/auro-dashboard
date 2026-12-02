@@ -8,7 +8,7 @@
     "Order Hour":18,
     "Prep Time":24,
     "Delivery Time":14,
-    "E2E":null,
+    "E2E":36,
     "Delivery Channel":"Uber Direct"
   },
   {
@@ -380,7 +380,7 @@
     "Order Hour":20,
     "Prep Time":12,
     "Delivery Time":14,
-    "E2E":null,
+    "E2E":26,
     "Delivery Channel":"Uber Direct"
   },
   {
