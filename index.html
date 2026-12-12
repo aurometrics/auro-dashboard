@@ -1,0 +1,1475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Ando — Prep & Delivery Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --red:       #CC0000;
+    --red-dark:  #990000;
+    --red-light: #F5CBCB;
+    --red-bg:    #FFF5F5;
+    --white:     #FFFFFF;
+    --ink:       #152338;
+    --ink-2:     #35465c;
+    --ink-3:     #53647a;
+    --border:    #dce3ec;
+    --surface:   #F9F9F9;
+    --radius:    10px;
+    --font:      -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --mono:      'SF Mono', 'Fira Mono', monospace;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: var(--font); background: #f3f6fa; color: var(--ink); min-height: 100vh; }
+
+  /* ── HEADER ── */
+  header {
+    background: #14263e;
+    padding: 0 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 64px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: 0 2px 8px rgba(0,0,0,.18);
+  }
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .logo-box {
+    background: var(--white);
+    border-radius: 8px;
+    width: 44px; height: 44px;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+    overflow: hidden;
+  }
+  .logo-text {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: rgba(255,255,255,0.85);
+  }
+  .logo-text span { color: #fff; font-size: 15px; display: block; letter-spacing: 0.04em; }
+  #header-date { font-size: 13px; color: rgba(255,255,255,0.75); }
+
+  /* ── CONTROLS ── */
+  .controls {
+    background: var(--white);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 32px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .controls label { font-size: 12px; color: var(--ink-3); font-weight: 500; text-transform: uppercase; letter-spacing: 0.06em; }
+  select, input[type=date] {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 13px;
+    font-family: var(--font);
+    color: var(--ink);
+    background: var(--white);
+    cursor: pointer;
+    outline: none;
+  }
+  select:focus, input:focus { border-color: var(--red); }
+  .ctrl-sep { width: 1px; height: 24px; background: var(--border); }
+  #status-bar { font-size: 12px; color: var(--ink-3); margin-left: auto; }
+
+  /* ── LAYOUT ── */
+  main { padding: 24px 32px 48px; max-width: 1280px; margin: 0 auto; }
+  .section-label {
+    font-size: 11px; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.09em;
+    color: var(--ink-3);
+    margin: 24px 0 12px;
+  }
+
+  /* ── KPI ROW ── */
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .kpi {
+    background: var(--white);
+    border-radius: var(--radius);
+    padding: 18px 20px;
+    border-left: 4px solid var(--red);
+    position: relative;
+    overflow: hidden;
+  }
+  .kpi::after {
+    content: '';
+    position: absolute; top: 0; right: 0;
+    width: 50px; height: 100%;
+    background: linear-gradient(90deg, transparent, var(--red-bg));
+    opacity: 0.5;
+    pointer-events: none;
+  }
+  .kpi-label { font-size: 11px; color: var(--ink-3); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 8px; }
+  .kpi-value { font-size: 26px; font-weight: 300; color: var(--ink); line-height: 1; }
+  .kpi-value sup { font-size: 13px; font-weight: 400; color: var(--ink-3); margin-left: 2px; }
+  .kpi-sub { font-size: 11px; color: var(--ink-3); margin-top: 5px; }
+  .kpi.alert { border-left-color: var(--red-dark); }
+  .kpi.alert .kpi-value { color: var(--red-dark); }
+
+  /* ── CARDS ── */
+  .card-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .card-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  .card {
+    background: var(--white);
+    border-radius: var(--radius);
+    padding: 20px;
+  }
+  .card-title { font-size: 12px; color: var(--ink-3); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 14px; }
+  .chart-wrap { position: relative; height: 180px; }
+
+  /* ── CHANNEL BARS ── */
+  .ch-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .ch-name { font-size: 12px; color: var(--ink-2); width: 100px; flex-shrink: 0; }
+  .ch-bar-bg { flex: 1; height: 8px; border-radius: 4px; background: var(--border); overflow: hidden; }
+  .ch-bar-fill { height: 100%; border-radius: 4px; transition: width .4s ease; }
+  .ch-count { font-size: 12px; color: var(--ink); width: 32px; text-align: right; }
+  .ch-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
+  .ch-stat-label { font-size: 11px; color: var(--ink-3); margin-bottom: 2px; }
+  .ch-stat-value { font-size: 13px; font-weight: 500; color: var(--ink); }
+
+  /* ── OUTLIER TABLE ── */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th { text-align: left; font-weight: 500; color: var(--ink-3); padding: 6px 10px 10px 0; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  td { padding: 9px 10px 9px 0; border-bottom: 1px solid var(--border); color: var(--ink-2); }
+  td.mono { font-family: var(--mono); font-size: 11px; color: var(--ink-3); }
+  .badge { display: inline-block; font-size: 10px; padding: 2px 8px; border-radius: 4px; font-weight: 600; white-space: nowrap; }
+  .badge-red  { background: #FCE8E8; color: var(--red-dark); }
+  .badge-blue { background: #E8F0FC; color: #1a4fa8; }
+
+  /* ── BRANDS TABLE ── */
+  .brand-row { display: flex; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); gap: 12px; }
+  .brand-row:last-child { border-bottom: none; }
+  .brand-rank { font-size: 11px; color: var(--ink-3); width: 20px; flex-shrink: 0; }
+  .brand-name { font-size: 13px; color: var(--ink); flex: 1; }
+  .brand-orders { font-size: 12px; color: var(--ink-3); }
+  .brand-prep { font-size: 12px; font-weight: 500; color: var(--ink); }
+
+  /* ── HOURLY HEAT ── */
+  .heat-grid { display: grid; grid-template-columns: repeat(13, 1fr); gap: 4px; }
+  .heat-cell {
+    aspect-ratio: 1;
+    border-radius: 4px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px; font-weight: 500;
+    cursor: default;
+    transition: transform .15s;
+  }
+  .heat-cell:hover { transform: scale(1.1); }
+  .heat-labels { display: grid; grid-template-columns: repeat(13, 1fr); gap: 4px; margin-top: 4px; }
+  .heat-label { font-size: 10px; color: var(--ink-3); text-align: center; }
+
+
+  /* ── SIDE NAV ── */
+  .layout { display: flex; align-items: flex-start; }
+  .sidenav {
+    width: 220px; flex-shrink: 0;
+    position: sticky; top: 64px;
+    height: calc(100vh - 64px);
+    overflow-y: auto;
+    background: var(--white);
+    border-right: 1px solid var(--border);
+    padding: 16px 12px;
+  }
+  .nav-group { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.09em; color: var(--ink-3); margin: 14px 10px 6px; }
+  .nav-group:first-child { margin-top: 0; }
+  .nav-item {
+    display: block; width: 100%; text-align: left;
+    font-family: var(--font); font-size: 13px; color: var(--ink-2);
+    background: none; border: none; border-left: 3px solid transparent;
+    border-radius: 6px; padding: 9px 10px; margin-bottom: 2px; cursor: pointer;
+  }
+  .nav-item:hover { background: var(--surface); }
+  .nav-item.active { background: var(--red-bg); color: var(--red-dark); font-weight: 600; border-left-color: var(--red); }
+  .nav-item .nav-count { float: right; font-size: 11px; font-weight: 600; color: var(--red); }
+  .layout main { flex: 1; min-width: 0; margin: 0; max-width: none; }
+  .view { display: none; }
+  .view.active { display: block; }
+  .view-note { font-size: 12px; color: var(--ink-3); background: var(--white); border-left: 3px solid var(--border); border-radius: 6px; padding: 8px 12px; margin-bottom: 4px; }
+
+  /* ── LOADING ── */
+  #loading { display: flex; align-items: center; justify-content: center; min-height: 60vh; flex-direction: column; gap: 16px; }
+  .spinner { width: 36px; height: 36px; border: 3px solid var(--border); border-top-color: var(--red); border-radius: 50%; animation: spin .7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── EMPTY / ERROR ── */
+  .empty { text-align: center; padding: 48px 24px; color: var(--ink-3); font-size: 14px; }
+  .empty strong { display: block; font-size: 16px; color: var(--ink-2); margin-bottom: 8px; }
+
+  @media (max-width: 960px) {
+    header { padding: 0 16px; }
+    .controls { padding: 12px 16px; }
+    main { padding: 16px 16px 48px; }
+    .card-grid-2, .card-grid-3 { grid-template-columns: 1fr; }
+    .kpi-value { font-size: 22px; }
+    .layout { display: block; }
+    .sidenav { width: 100%; height: auto; position: sticky; top: 64px; z-index: 50; display: flex; gap: 6px; overflow-x: auto; padding: 8px 12px; border-right: none; border-bottom: 1px solid var(--border); }
+    .nav-group { display: none; }
+    .nav-item { width: auto; white-space: nowrap; border-left: none; border-bottom: 3px solid transparent; margin: 0; }
+    .nav-item.active { border-bottom-color: var(--red); }
+  }
+
+  /* Workspace and responsive filter bar */
+  body { font-variant-numeric: tabular-nums; }
+  header { box-shadow: none; }
+  #header-date { color: white; text-align: right; max-width: 46%; }
+  .controls { gap: 8px; padding: 16px 24px; }
+  .controls label { font-size: 11px; font-weight: 650; }
+  .controls :is(button,input,select) { min-height: 38px; min-width: 0; }
+  select { max-width: 195px; }
+  #status-bar { font-weight: 600; overflow-wrap: anywhere; }
+  #notice { background: #fff3d6; color: #754200; padding: 12px 24px; font-size: 13px; }
+  button { font: inherit; cursor: pointer; }
+  button:hover:not(:disabled) { filter: brightness(.94); }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button:disabled { opacity: .55; cursor: default; }
+  :focus-visible { outline: 3px solid #1666bd !important; outline-offset: 2px; }
+  select:hover, input:hover { border-color: #72859d; }
+  .nav-item { min-height: 42px; line-height: 1.35; }
+  .section-label { font-size: 17px; font-weight: 650; color: var(--ink); text-transform: none; letter-spacing: -.02em; }
+  .view > .section-label:first-child { margin-top: 0; font-size: 23px; }
+  .card, .kpi, .empty { min-width: 0; border: 1px solid var(--border); border-radius: 14px; background: white; box-shadow: 0 3px 8px #14263e06; }
+  .card-title { color: var(--ink-2); font-weight: 650; }
+  .kpi-grid { grid-template-columns: repeat(6,minmax(0,1fr)); gap: 12px; }
+  .kpi { padding: 17px 14px; }
+  .kpi::after { display: none; }
+  .kpi-value { font-size: 29px; font-weight: 650; letter-spacing: -.03em; }
+  .kpi-label { font-weight: 600; line-height: 1.4; }
+  .kpi:first-child { background: #183555; border-color: #183555; }
+  .kpi:first-child :is(.kpi-label,.kpi-sub,.kpi-value) { color: white; }
+  .kpi.alert { background: #fff4f3; border-color: #efc4c2; }
+  .brands { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); column-gap: 32px; }
+  .brand-name,.ch-name { overflow-wrap: anywhere; }
+  .table-wrap { max-height: 65vh; }
+  th { position: sticky; top: 0; background: #edf2f8; white-space: nowrap; }
+  th button { border: none; color: inherit; background: transparent; padding: 5px 0; }
+  th button::after { content: ' ↕'; }
+  th[aria-sort=ascending] button::after { content: ' ↑'; }
+  th[aria-sort=descending] button::after { content: ' ↓'; }
+  th button:hover, th[aria-sort] { color: var(--red-dark); }
+  tbody tr:nth-child(even) td { background: #23395706; }
+  tbody tr:hover td { background: #deedff; }
+  .card:has(.heat-grid) { overflow-x: auto; }
+  .heat-grid,.heat-labels { min-width: 372px; }
+  @media (max-width: 1310px) {
+    .kpi-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  }
+  @media (max-width: 1100px) {
+    .card-grid-2,.card-grid-3,.brands { grid-template-columns: minmax(0,1fr); }
+  }
+  @media (max-width: 760px) {
+    .controls { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); padding: 12px; }
+    .controls :is(.ctrl-sep,span) { display: none; }
+    .controls label, #status-bar { grid-column: 1/-1; margin: 0; }
+    #date-clear { grid-row: 1; grid-column: 2; justify-self: end; }
+    .controls label:first-child { grid-column: 1; }
+    .controls select { grid-column: 1/-1; max-width: 100%; }
+    .controls button { justify-content: center; }
+    .kpi-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+    .kpi,.card { padding: 14px 11px; }
+    .kpi-value { font-size: 24px; }
+    .kpi-label { font-size: 10px; }
+    #header-date { font-size: 11px; }
+  }
+  @media print {
+    .table-wrap { max-height: none; overflow: visible; }
+    th,td { padding: 4px !important; font-size: 9px !important; white-space: normal; }
+    th button::after { display: none; }
+    .layout { display: block; }
+    header { position: static; box-shadow: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .controls, .sidenav { display: none; }
+    .view { display: block !important; }
+    main { padding: 0; }
+    .kpi { break-inside: avoid; }
+    .card { break-inside: avoid; page-break-inside: avoid; }
+    body { background: white; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-box" aria-hidden="true">
+      <!-- Inline ando logo in brand red/white -->
+      <svg viewBox="0 0 44 44" width="44" height="44" xmlns="http://www.w3.org/2000/svg" aria-label="Ando logo">
+        <rect width="44" height="44" fill="#CC0000"/>
+        <text x="22" y="29" font-family="-apple-system,BlinkMacSystemFont,Arial,sans-serif"
+              font-size="15" font-weight="800" fill="white" text-anchor="middle" letter-spacing="-0.5">ando</text>
+      </svg>
+    </div>
+    <div class="logo-text" role="heading" aria-level="1">
+      <span>Operations</span>
+      Dashboard
+    </div>
+  </div>
+  <div id="header-date"></div>
+</header>
+
+<div class="controls">
+  <label for="date-from">Date range</label>
+  <input type="date" id="date-from" title="From date"/>
+  <span style="font-size:12px;color:#53647a;">to</span>
+  <input type="date" id="date-to" aria-label="End date" title="To date"/>
+  <button id="date-clear" style="font-size:11px;padding:5px 10px;border:1px solid var(--border);border-radius:6px;background:var(--white);color:var(--ink-3);cursor:pointer;">Clear</button>
+
+  <div class="ctrl-sep"></div>
+
+  <label for="channel-filter">Channel</label>
+  <select id="channel-filter">
+    <option value="all">All channels</option>
+    <option value="Uber Direct">Uber Direct</option>
+    <option value="Ando Fleet">Ando Fleet</option>
+  </select>
+
+  <div class="ctrl-sep"></div>
+
+  <label for="brand-filter">Brand</label>
+  <select id="brand-filter"><option value="all">All brands</option></select>
+
+  <div class="ctrl-sep"></div>
+
+  <button id="dl-csv" style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:6px 14px;border:none;border-radius:6px;background:var(--red);color:#fff;cursor:pointer;">&#8595; Download CSV</button>
+  <button id="dl-print" style="font-size:12px;font-weight:600;padding:6px 14px;border:1px solid var(--border);border-radius:6px;background:var(--white);color:var(--ink-2);cursor:pointer;">&#9113; Print / PDF</button>
+
+  <div id="status-bar" role="status">Loading…</div>
+</div>
+
+<div id="notice" role="status" hidden></div>
+<div class="layout">
+<nav class="sidenav" id="sidenav" aria-label="Dashboard sections">
+  <div class="nav-group">Selected dates</div>
+  <button class="nav-item active" data-view="overview">Overview &amp; channels</button>
+  <button class="nav-item" data-view="delays">Delay analysis</button>
+  <button class="nav-item" data-view="orders">Flagged orders &amp; brands <span class="nav-count" id="flag-count"></span></button>
+  <div class="nav-group">Full history</div>
+  <button class="nav-item" data-view="compare">Week &amp; month comparison</button>
+  <button class="nav-item" data-view="trends">Trends</button>
+  <button class="nav-item" data-view="summaries">Weekly &amp; monthly summary</button>
+</nav>
+<main>
+  <div id="loading"><div class="spinner"></div><p style="font-size:13px;color:#53647a">Loading data…</p></div>
+  <div id="dashboard" style="display:none"></div>
+</main>
+</div>
+
+<script>
+// ─────────────────────────────────────────────
+//  CONFIG — list every data file you add here
+// ─────────────────────────────────────────────
+const DATA_FILES = [
+  'data/2026-06-29.json',
+  'data/2026-06-30.json',
+  'data/2026-07-01.json',
+  'data/2026-07-02.json',
+  'data/2026-07-03.json',
+  'data/2026-07-04.json',
+  'data/2026-07-05.json',
+  'data/2026-07-06.json',
+  'data/2026-07-08.json',
+  'data/2026-07-09.json',
+  'data/2026-07-10.json',
+  'data/2026-07-11.json',
+  'data/2026-07-12.json',
+  'data/2026-07-13.json',
+  'data/2026-07-14.json',
+  'data/2026-07-15.json',
+  'data/2026-07-16.json',
+  'data/2026-07-17.json',
+  'data/2026-07-18.json',
+  'data/2026-07-19.json',
+  'data/2026-07-20.json',
+  'data/2026-07-21.json',
+  'data/2026-07-22.json',
+  'data/2026-07-23.json',
+  'data/2026-07-24.json',
+  'data/2026-07-25.json',
+  'data/2026-07-26.json',
+  'data/2026-07-27.json',
+  'data/2026-07-28.json',
+  'data/2026-07-29.json',
+  'data/2026-07-30.json',
+  'data/2026-07-31.json',
+  'data/2026-08-01.json',
+  'data/2026-08-02.json',
+  'data/2026-08-03.json',
+  'data/2026-08-04.json',
+  'data/2026-08-05.json',
+  'data/2026-08-06.json',
+  'data/2026-08-07.json',
+  'data/2026-08-08.json',
+  'data/2026-08-09.json',
+  'data/2026-08-10.json',
+  'data/2026-08-11.json',
+  'data/2026-08-12.json',
+  'data/2026-08-13.json',
+  'data/2026-08-14.json',
+  'data/2026-08-15.json',
+  'data/2026-08-16.json',
+  'data/2026-08-17.json',
+  'data/2026-08-18.json',
+  'data/2026-08-19.json',
+  'data/2026-08-20.json',
+  'data/2026-08-21.json',
+  'data/2026-08-22.json',
+  'data/2026-08-23.json',
+  'data/2026-08-24.json',
+  'data/2026-08-25.json',
+  'data/2026-08-26.json',
+  'data/2026-08-27.json',
+  'data/2026-08-28.json',
+  'data/2026-08-29.json',
+  'data/2026-08-30.json',
+  'data/2026-08-31.json',
+  'data/2026-09-01.json',
+  'data/2026-09-02.json',
+  'data/2026-09-03.json',
+  'data/2026-09-04.json',
+  'data/2026-09-05.json',
+  'data/2026-09-06.json',
+  'data/2026-09-07.json',
+  'data/2026-09-08.json',
+  'data/2026-09-09.json',
+  'data/2026-09-10.json',
+  'data/2026-09-11.json',
+  'data/2026-09-12.json',
+  'data/2026-09-13.json',
+  'data/2026-09-14.json',
+  'data/2026-09-15.json',
+  'data/2026-09-16.json',
+  'data/2026-09-17.json',
+  'data/2026-09-18.json',
+  'data/2026-09-19.json',
+  'data/2026-09-20.json',
+  'data/2026-09-21.json',
+  'data/2026-09-22.json',
+  'data/2026-09-23.json',
+  'data/2026-09-24.json',
+  'data/2026-09-25.json',
+  'data/2026-09-26.json',
+  'data/2026-09-27.json',
+  'data/2026-09-28.json',
+  'data/2026-09-29.json',
+  'data/2026-09-30.json',
+  'data/2026-10-01.json',
+  'data/2026-10-02.json',
+  'data/2026-10-03.json',
+  'data/2026-10-04.json',
+  'data/2026-10-05.json',
+  'data/2026-10-06.json',
+  'data/2026-10-07.json',
+  'data/2026-10-08.json',
+  'data/2026-10-09.json',
+  'data/2026-10-10.json',
+  'data/2026-10-11.json',
+  'data/2026-10-12.json',
+  'data/2026-10-13.json',
+  'data/2026-10-14.json',
+  'data/2026-10-15.json',
+  'data/2026-10-16.json',
+  'data/2026-10-17.json',
+  'data/2026-10-18.json',
+  'data/2026-10-19.json',
+  'data/2026-10-20.json',
+  'data/2026-10-21.json',
+  'data/2026-10-22.json',
+  'data/2026-10-23.json',
+  'data/2026-10-24.json',
+  'data/2026-10-25.json',
+  'data/2026-10-26.json',
+  'data/2026-10-27.json',
+  'data/2026-10-28.json',
+  'data/2026-10-29.json',
+  'data/2026-10-30.json',
+  'data/2026-10-31.json',
+  'data/2026-11-01.json',
+  'data/2026-11-02.json',
+  'data/2026-11-03.json',
+  'data/2026-11-04.json',
+  'data/2026-11-05.json',
+  'data/2026-11-06.json',
+  'data/2026-11-07.json',
+  'data/2026-11-08.json',
+  'data/2026-11-09.json',
+  'data/2026-11-10.json',
+  'data/2026-11-11.json',
+  'data/2026-11-12.json',
+  'data/2026-11-13.json',
+  'data/2026-11-14.json',
+  'data/2026-11-15.json',
+  'data/2026-11-16.json',
+  'data/2026-11-17.json',
+  'data/2026-11-18.json',
+  'data/2026-11-19.json',
+  'data/2026-11-20.json',
+  'data/2026-11-21.json',
+  'data/2026-11-22.json',
+  'data/2026-11-23.json',
+  'data/2026-11-24.json',
+  'data/2026-11-25.json',
+  'data/2026-11-26.json',
+  'data/2026-11-27.json',
+  'data/2026-11-28.json',
+  'data/2026-11-29.json',
+  // add new lines here as you upload each day
+];
+
+// ─────────────────────────────────────────────
+//  LOAD ALL DATA FILES
+// ─────────────────────────────────────────────
+let ALL_DATA = [];
+
+function escapeText(value) {
+  const span = document.createElement('span');
+  span.textContent = value;
+  return span.innerHTML;
+}
+
+function enableSorting(table) {
+  const body = table.tBodies[0];
+  const headers = [...table.tHead.rows[0].cells];
+  const compare = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
+  table.parentElement.tabIndex = 0;
+  headers.forEach((header, index) => {
+    header.scope = 'col';
+    const button = document.createElement('button');
+    button.textContent = header.textContent;
+    header.replaceChildren(button);
+    button.onclick = () => {
+      const asc = header.getAttribute('aria-sort') !== 'ascending';
+      headers.forEach(h => h.removeAttribute('aria-sort'));
+      header.setAttribute('aria-sort', asc ? 'ascending' : 'descending');
+      const rows = [...body.rows].map(row => {
+        const cell = row.cells[index];
+        const raw = cell.textContent.trim();
+        const value = cell.dataset.sort || raw.replace(/^▼ /, '-').replace(/^▲ /, '').replace(/%$/, '').replace('– flat','0');
+        return { row, value };
+      });
+      rows.sort((a,b) => {
+        const delta = Number(a.value) - Number(b.value);
+        return (asc ? 1 : -1) * (Number.isNaN(delta) ? compare.compare(a.value,b.value) : delta);
+      });
+      body.append(...rows.map(item => item.row));
+    };
+  });
+}
+
+async function loadAll() {
+  try {
+    const results = await Promise.all(DATA_FILES.map(async file => {
+      try {
+        const response = await fetch(file);
+        if (!response.ok) return null;
+        const rows = await response.json();
+        return Array.isArray(rows) && rows.every(row =>
+          /^\d{4}-\d{2}-\d{2}$/.test(row?.['Order Date']) &&
+          ['Prep Time','Delivery Time','E2E','Delivery Distance','Order Hour'].every(
+            key => row[key] == null || Number.isFinite(row[key])
+          )
+        ) ? rows : null;
+      } catch { return null; }
+    }));
+    ALL_DATA = results.filter(Boolean).flat();
+    const missing = DATA_FILES.filter((_,i) => !results[i]);
+    const notice = document.getElementById('notice');
+    if (missing.length) {
+      notice.hidden = false;
+      notice.textContent = missing.length + ' of ' + DATA_FILES.length +
+        ' data files unavailable or invalid. Totals may be incomplete. ';
+      const retry = document.createElement('button');
+      retry.textContent = 'Retry';
+      retry.onclick = () => location.reload();
+      notice.append(retry);
+    }
+    if (!ALL_DATA.length) {
+      document.getElementById('loading').style.display = 'none';
+      document.getElementById('dashboard').style.display = 'block';
+      document.getElementById('dashboard').innerHTML =
+        '<div class="empty"><strong>No data files found</strong>Check that JSON files are uploaded to the data/ folder.</div>';
+      document.getElementById('status-bar').textContent = 'No data loaded';
+      return;
+    }
+    populateDateFilter();
+    populateBrandFilter();
+    render();
+  } catch(err) {
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('dashboard').style.display = 'block';
+    document.getElementById('dashboard').innerHTML =
+      '<div class="empty"><strong>Error loading data</strong>' + escapeText(err.message) + '</div>';
+  }
+}
+
+function populateDateFilter() {
+  const dates = [...new Set(ALL_DATA.map(r => r['Order Date']))].sort();
+  if (!dates.length) return;
+  const minDate = dates[0];
+  const maxDate = dates[dates.length - 1];
+  document.getElementById('date-from').min = minDate;
+  document.getElementById('date-from').max = maxDate;
+  document.getElementById('date-to').min   = minDate;
+  document.getElementById('date-to').max   = maxDate;
+  // Default: show most recent date only
+  document.getElementById('date-from').value = maxDate;
+  document.getElementById('date-to').value   = maxDate;
+}
+
+function populateBrandFilter() {
+  const brands = [...new Set(ALL_DATA.map(r => r['Brand Name']))].filter(Boolean).sort();
+  const sel = document.getElementById('brand-filter');
+  // Clear all except "All brands"
+  while (sel.options.length > 1) sel.remove(1);
+  brands.forEach(b => {
+    const opt = document.createElement('option');
+    opt.value = b;
+    opt.textContent = b;
+    sel.appendChild(opt);
+  });
+}
+
+function getFiltered() {
+  const fromVal  = document.getElementById('date-from').value;
+  const toVal    = document.getElementById('date-to').value;
+  const chanVal  = document.getElementById('channel-filter').value;
+  const brandVal = document.getElementById('brand-filter').value;
+  return ALL_DATA.filter(r => {
+    if (fromVal && r['Order Date'] < fromVal) return false;
+    if (toVal   && r['Order Date'] > toVal)   return false;
+    if (chanVal  !== 'all' && r['Delivery Channel'] !== chanVal)  return false;
+    if (brandVal !== 'all' && r['Brand Name']       !== brandVal) return false;
+    return true;
+  });
+}
+
+// ─────────────────────────────────────────────
+//  HELPERS
+// ─────────────────────────────────────────────
+const avg = arr => arr.length ? arr.reduce((a,b) => a+b, 0) / arr.length : 0;
+const round1 = n => Math.round(n * 10) / 10;
+
+function formatDate(iso) {
+  const [y,m,d] = iso.split('-');
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  return `${parseInt(d)} ${months[parseInt(m)-1]} ${y}`;
+}
+
+function heatColor(val, max) {
+  if (!val) return '#f3f6fa';
+  const t = val / max;
+  const r = Math.round(204 * t + 245 * (1-t));
+  const g = Math.round(0 * t + 245 * (1-t));
+  const b = Math.round(0 * t + 245 * (1-t));
+  return `rgb(${r},${g},${b})`;
+}
+
+// ─────────────────────────────────────────────
+//  TREND / COMPARATIVE ANALYSIS HELPERS
+// ─────────────────────────────────────────────
+function median(arr) {
+  const vals = arr.filter(v => v != null).slice().sort((a,b) => a-b);
+  if (!vals.length) return 0;
+  const mid = Math.floor(vals.length / 2);
+  return vals.length % 2 ? vals[mid] : (vals[mid-1] + vals[mid]) / 2;
+}
+
+function monthKey(dateStr) { return dateStr.slice(0,7); }
+function monthLabel(key) {
+  const [y,m] = key.split('-');
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  return `${months[parseInt(m)-1]} ${y}`;
+}
+function shortDate(iso) {
+  const [,m,d] = iso.split('-');
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  return `${parseInt(d)} ${months[parseInt(m)-1]}`;
+}
+
+// ISO-8601 week: Monday-start, key = "YYYY-Www", weekStart = Monday's date
+function isoWeekInfo(dateStr) {
+  const d = new Date(dateStr + 'T00:00:00Z');
+  const dayNr = (d.getUTCDay() + 6) % 7; // Mon=0 .. Sun=6
+  const thursday = new Date(d);
+  thursday.setUTCDate(d.getUTCDate() - dayNr + 3);
+  const yearStart = new Date(Date.UTC(thursday.getUTCFullYear(), 0, 1));
+  const week = Math.ceil((((thursday - yearStart) / 86400000) + 1) / 7);
+  const monday = new Date(d);
+  monday.setUTCDate(d.getUTCDate() - dayNr);
+  return {
+    key: `${thursday.getUTCFullYear()}-W${String(week).padStart(2,'0')}`,
+    weekStart: monday.toISOString().slice(0,10)
+  };
+}
+
+function rollingAvg(values, window) {
+  return values.map((_, i) => {
+    const start = Math.max(0, i - window + 1);
+    return round1(avg(values.slice(start, i + 1)));
+  });
+}
+
+function pctChange(cur, prev) {
+  if (!prev) return null;
+  return ((cur - prev) / prev) * 100;
+}
+
+// Change badge — for time-based metrics (prep/delivery/E2E) a decrease is
+// the improvement, so pass invert=true; for volume metrics an increase is
+// the improvement, so invert=false.
+function changeBadge(cur, prev, invert) {
+  const delta = pctChange(cur, prev);
+  if (delta === null || !isFinite(delta)) return '<span style="color:var(--ink-3);font-weight:500">—</span>';
+  if (Math.abs(delta) < 0.05) return '<span style="color:var(--ink-3);font-weight:500">– flat</span>';
+  const improved = invert ? delta < 0 : delta > 0;
+  const arrow = delta > 0 ? '▲' : '▼';
+  const color = improved ? '#136c35' : 'var(--red-dark)';
+  return `<span style="color:${color};font-weight:600">${arrow} ${round1(Math.abs(delta))}%</span>`;
+}
+
+// Stats for an arbitrary slice of records (already filtered by channel/brand)
+function periodStats(data, fromStr, toStr) {
+  const rows = data.filter(r => r['Order Date'] >= fromStr && r['Order Date'] <= toStr);
+  const preps  = rows.map(r => r['Prep Time']).filter(v => v != null);
+  const delivs = rows.map(r => r['Delivery Time']).filter(v => v != null);
+  const e2es   = rows.map(r => r['E2E']).filter(v => v != null);
+  return {
+    orders: rows.length,
+    avgPrep: avg(preps),   medPrep: median(preps),
+    avgDeliv: avg(delivs), medDeliv: median(delivs),
+    avgE2E: avg(e2es),     medE2E: median(e2es),
+  };
+}
+
+// Compares the most recent `windowDays` of data against the `windowDays`
+// immediately before it, anchored on the latest date present (not "today"),
+// since daily uploads can lag behind the calendar.
+function windowComparison(data, windowDays) {
+  const dates = [...new Set(data.map(r => r['Order Date']))].sort();
+  if (!dates.length) return null;
+  const maxDate  = dates[dates.length - 1];
+  const end      = new Date(maxDate + 'T00:00:00Z');
+  const curStart = new Date(end);      curStart.setUTCDate(end.getUTCDate() - windowDays + 1);
+  const prevEnd  = new Date(curStart); prevEnd.setUTCDate(curStart.getUTCDate() - 1);
+  const prevStart= new Date(prevEnd);  prevStart.setUTCDate(prevEnd.getUTCDate() - windowDays + 1);
+  const iso = d => d.toISOString().slice(0,10);
+  return {
+    curFrom: iso(curStart), curTo: maxDate,
+    prevFrom: iso(prevStart), prevTo: iso(prevEnd),
+    cur:  periodStats(data, iso(curStart), maxDate),
+    prev: periodStats(data, iso(prevStart), iso(prevEnd)),
+    hasPrev: dates[0] <= iso(prevStart),
+  };
+}
+
+function buildDailySeries(data) {
+  const byDate = {};
+  data.forEach(r => {
+    const d = r['Order Date'];
+    if (!byDate[d]) byDate[d] = { preps:[], delivs:[], e2es:[], count:0 };
+    byDate[d].count++;
+    if (r['Prep Time']     != null) byDate[d].preps.push(r['Prep Time']);
+    if (r['Delivery Time'] != null) byDate[d].delivs.push(r['Delivery Time']);
+    if (r['E2E']           != null) byDate[d].e2es.push(r['E2E']);
+  });
+  return Object.keys(byDate).sort().map(d => ({
+    date: d,
+    orders: byDate[d].count,
+    avgPrep: round1(avg(byDate[d].preps)),
+    avgDeliv: round1(avg(byDate[d].delivs)),
+    avgE2E: round1(avg(byDate[d].e2es)),
+    medPrep: round1(median(byDate[d].preps)),
+    medDeliv: round1(median(byDate[d].delivs)),
+  }));
+}
+
+function buildWeeklySeries(data) {
+  const byWeek = {};
+  data.forEach(r => {
+    const info = isoWeekInfo(r['Order Date']);
+    if (!byWeek[info.key]) byWeek[info.key] = { weekStart: info.weekStart, preps:[], delivs:[], e2es:[], count:0 };
+    byWeek[info.key].count++;
+    if (r['Prep Time']     != null) byWeek[info.key].preps.push(r['Prep Time']);
+    if (r['Delivery Time'] != null) byWeek[info.key].delivs.push(r['Delivery Time']);
+    if (r['E2E']           != null) byWeek[info.key].e2es.push(r['E2E']);
+  });
+  return Object.entries(byWeek).map(([key, v]) => ({
+    key, weekStart: v.weekStart, orders: v.count,
+    avgPrep: avg(v.preps),   medPrep: median(v.preps),
+    avgDeliv: avg(v.delivs), medDeliv: median(v.delivs),
+    avgE2E: avg(v.e2es),
+  })).sort((a,b) => a.weekStart.localeCompare(b.weekStart));
+}
+
+function buildMonthlySeries(data) {
+  const byMonth = {};
+  data.forEach(r => {
+    const key = monthKey(r['Order Date']);
+    if (!byMonth[key]) byMonth[key] = { preps:[], delivs:[], e2es:[], count:0 };
+    byMonth[key].count++;
+    if (r['Prep Time']     != null) byMonth[key].preps.push(r['Prep Time']);
+    if (r['Delivery Time'] != null) byMonth[key].delivs.push(r['Delivery Time']);
+    if (r['E2E']           != null) byMonth[key].e2es.push(r['E2E']);
+  });
+  return Object.entries(byMonth).map(([key, v]) => ({
+    key, orders: v.count,
+    avgPrep: avg(v.preps),   medPrep: median(v.preps),
+    avgDeliv: avg(v.delivs), medDeliv: median(v.delivs),
+    avgE2E: avg(v.e2es),
+  })).sort((a,b) => a.key.localeCompare(b.key));
+}
+
+// Channel/brand filters apply, but the date range picker does not — trends
+// are always computed across the full history so WoW/MoM comparisons and
+// long-run charts aren't clipped to whatever single day is selected above.
+function getFilteredForTrends() {
+  const chanVal  = document.getElementById('channel-filter').value;
+  const brandVal = document.getElementById('brand-filter').value;
+  return ALL_DATA.filter(r => {
+    if (chanVal  !== 'all' && r['Delivery Channel'] !== chanVal)  return false;
+    if (brandVal !== 'all' && r['Brand Name']       !== brandVal) return false;
+    return true;
+  });
+}
+
+// ─────────────────────────────────────────────
+//  CHARTS (Chart.js)
+// ─────────────────────────────────────────────
+const chartInstances = {};
+function makeChart(id, type, labels, datasets, opts={}) {
+  if (chartInstances[id]) chartInstances[id].destroy();
+  const ctx = document.getElementById(id);
+  if (!ctx) return;
+  chartInstances[id] = new Chart(ctx, {
+    type,
+    data: { labels, datasets },
+    options: {
+      responsive: true, maintainAspectRatio: false, animation: { duration: 400 },
+      plugins: { legend: { display: false }, tooltip: { ...opts.tooltip } },
+      scales: {
+        x: { ticks: { color:'#53647a', font:{size:11}, autoSkip:false, maxRotation:0 }, grid:{display:false}, border:{display:false} },
+        y: { ticks: { color:'#53647a', font:{size:11} }, grid:{ color:'#EBEBEB' }, border:{display:false} }
+      },
+      ...opts
+    }
+  });
+}
+
+function distChart(id, data, color) {
+  const buckets = {'0–9':0,'10–19':0,'20–29':0,'30–39':0,'40–49':0,'50–59':0,'60+':0};
+  data.forEach(v => {
+    if(v<10) buckets['0–9']++;
+    else if(v<20) buckets['10–19']++;
+    else if(v<30) buckets['20–29']++;
+    else if(v<40) buckets['30–39']++;
+    else if(v<50) buckets['40–49']++;
+    else if(v<60) buckets['50–59']++;
+    else buckets['60+']++;
+  });
+  const colors = Object.keys(buckets).map((k,i) => i===6 ? '#990000' : (buckets[k] === Math.max(...Object.values(buckets)) ? color : '#F5CBCB'));
+  makeChart(id, 'bar', Object.keys(buckets),
+    [{ data: Object.values(buckets), backgroundColor: colors, borderRadius: 4, borderSkipped: false }],
+    { tooltip: { callbacks: { label: c => ' '+c.parsed.y+' orders' } } }
+  );
+}
+
+function trendLineChart(id, daily) {
+  if (chartInstances[id]) chartInstances[id].destroy();
+  const ctx = document.getElementById(id);
+  if (!ctx) return;
+  const labels = daily.map(d => shortDate(d.date));
+  chartInstances[id] = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        { label: 'Avg prep',     data: rollingAvg(daily.map(d=>d.avgPrep), 7),  borderColor:'#CC0000', backgroundColor:'transparent', borderWidth:2, pointRadius:0, tension:.3 },
+        { label: 'Avg delivery', data: rollingAvg(daily.map(d=>d.avgDeliv), 7), borderColor:'#1a4fa8', backgroundColor:'transparent', borderWidth:2, pointRadius:0, tension:.3 },
+        { label: 'Avg E2E',      data: rollingAvg(daily.map(d=>d.avgE2E), 7),   borderColor:'#53647a', backgroundColor:'transparent', borderWidth:2, pointRadius:0, tension:.3, borderDash:[4,3] },
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false, animation: { duration: 400 },
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: true, position: 'top', align: 'end', labels: { boxWidth:10, font:{size:11}, color:'#666' } },
+        tooltip: { callbacks: { label: c => ` ${c.dataset.label}: ${c.parsed.y} min` } }
+      },
+      scales: {
+        x: { ticks: { color:'#53647a', font:{size:10}, autoSkip:true, maxTicksLimit:12, maxRotation:0 }, grid:{display:false}, border:{display:false} },
+        y: { ticks: { color:'#53647a', font:{size:11} }, grid:{ color:'#EBEBEB' }, border:{display:false}, title:{display:true,text:'minutes (7-day avg)',color:'#53647a',font:{size:10}} }
+      }
+    }
+  });
+}
+
+function volumeTrendChart(id, daily) {
+  if (chartInstances[id]) chartInstances[id].destroy();
+  const ctx = document.getElementById(id);
+  if (!ctx) return;
+  const labels = daily.map(d => shortDate(d.date));
+  chartInstances[id] = new Chart(ctx, {
+    data: {
+      labels,
+      datasets: [
+        { type:'bar',  label:'Orders',             data: daily.map(d=>d.orders), backgroundColor:'#F5CBCB', borderRadius:3, borderSkipped:false, order:2 },
+        { type:'line', label:'7-day avg', data: rollingAvg(daily.map(d=>d.orders), 7), borderColor:'#CC0000', backgroundColor:'transparent', borderWidth:2, pointRadius:0, tension:.3, order:1 },
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false, animation: { duration: 400 },
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: true, position: 'top', align: 'end', labels: { boxWidth:10, font:{size:11}, color:'#666' } },
+        tooltip: { callbacks: { label: c => ` ${c.dataset.label}: ${c.parsed.y}` } }
+      },
+      scales: {
+        x: { ticks: { color:'#53647a', font:{size:10}, autoSkip:true, maxTicksLimit:12, maxRotation:0 }, grid:{display:false}, border:{display:false} },
+        y: { ticks: { color:'#53647a', font:{size:11} }, grid:{ color:'#EBEBEB' }, border:{display:false} }
+      }
+    }
+  });
+}
+
+// ─────────────────────────────────────────────
+//  MAIN RENDER
+// ─────────────────────────────────────────────
+let chartFrame;
+function render() {
+  cancelAnimationFrame(chartFrame);
+  for (const id of Object.keys(chartInstances)) {
+    chartInstances[id].destroy();
+    delete chartInstances[id];
+  }
+  document.getElementById('flag-count').textContent = '';
+  const data = getFiltered();
+  document.getElementById('loading').style.display = 'none';
+  const dash = document.getElementById('dashboard');
+  dash.style.display = 'block';
+
+
+
+  // Update header & status
+  const fromVal  = document.getElementById('date-from').value;
+  const toVal    = document.getElementById('date-to').value;
+  const chanVal  = document.getElementById('channel-filter').value;
+  const brandVal = document.getElementById('brand-filter').value;
+  document.getElementById('header-date').textContent =
+    (!fromVal && !toVal) ? 'All dates' :
+    (fromVal === toVal)  ? formatDate(fromVal) :
+    !fromVal ? 'Through ' + formatDate(toVal) : !toVal ? 'From ' + formatDate(fromVal) :
+    formatDate(fromVal) + ' → ' + formatDate(toVal);
+  document.getElementById('status-bar').textContent =
+    `${data.length} orders · ${chanVal === 'all' ? 'All channels' : chanVal}${brandVal !== 'all' ? ' · '+brandVal : ''}`;
+
+  document.querySelectorAll('#dl-csv,#dl-print').forEach(b => b.disabled = !data.length);
+  if (fromVal && toVal && fromVal > toVal) {
+    dash.innerHTML = '<div class="empty">Choose an end date on or after the start date.</div>';
+    return;
+  }
+  if (!data.length) {
+    dash.innerHTML = '<div class="empty"><strong>No data for this selection</strong>Try a different date or channel filter.</div>';
+    return;
+  }
+
+  const preps    = data.map(r => r['Prep Time']).filter(v => v != null);
+  const delivs   = data.map(r => r['Delivery Time']).filter(v => v != null);
+  const e2es     = data.map(r => r['E2E']).filter(v => v != null);
+  const dists    = data.map(r => r['Delivery Distance']).filter(v => v != null);
+  const cleanPre = preps.filter(v => v >= 5 && v <= 60);
+
+  const outliers = data.filter(r => r['Prep Time'] > 60 || (r['Prep Time'] != null && r['Prep Time'] < 5) || (r['Delivery Time'] != null && r['Delivery Time'] < 5));
+
+  // Channel breakdown
+  const channels = Object.create(null);
+  data.forEach(r => {
+    const ch = r['Delivery Channel'];
+    if (!channels[ch]) channels[ch] = { orders:[], preps:[], delivs:[], e2es:[] };
+    channels[ch].orders.push(r);
+    channels[ch].preps.push(r['Prep Time']);
+    channels[ch].delivs.push(r['Delivery Time']);
+    channels[ch].e2es.push(r['E2E']);
+  });
+
+  // Brand summary
+  const brands = Object.create(null);
+  data.forEach(r => {
+    const b = r['Brand Name'];
+    if (!brands[b]) brands[b] = { count:0, preps:[] };
+    brands[b].count++;
+    brands[b].preps.push(r['Prep Time']);
+  });
+  const topBrands = Object.entries(brands)
+    .map(([name, v]) => ({ name, count: v.count, avgPrep: round1(avg(v.preps)) }))
+    .sort((a,b) => b.count - a.count)
+    .slice(0, 8);
+
+  // Hourly volume
+  const hours = {};
+  for (let h = 10; h <= 22; h++) hours[h] = 0;
+  data.forEach(r => { if (hours[r['Order Hour']] !== undefined) hours[r['Order Hour']]++; });
+  const maxHour = Math.max(0,...Object.values(hours));
+
+  // Hourly delay analysis
+  const hourlyStats = {};
+  for (let h = 10; h <= 22; h++) hourlyStats[h] = { preps:[], delivs:[] };
+  data.forEach(r => {
+    const h = r['Order Hour'];
+    if (hourlyStats[h]) {
+      if (r['Prep Time'] != null)     hourlyStats[h].preps.push(r['Prep Time']);
+      if (r['Delivery Time'] != null) hourlyStats[h].delivs.push(r['Delivery Time']);
+    }
+  });
+  const overallAvgPrep  = round1(avg(preps));
+  const overallAvgDeliv = round1(avg(delivs));
+  const hourlyRows = Object.entries(hourlyStats)
+    .filter(([, v]) => v.preps.length > 0)
+    .map(([h, v]) => ({
+      hour:       parseInt(h),
+      orders:     v.preps.length,
+      avgPrep:    round1(avg(v.preps)),
+      avgDeliv:   round1(avg(v.delivs)),
+      prepDelay:  round1(avg(v.preps))  > overallAvgPrep,
+      delivDelay: round1(avg(v.delivs)) > overallAvgDeliv,
+    }))
+    .sort((a, b) => (b.avgPrep + b.avgDeliv) - (a.avgPrep + a.avgDeliv));
+
+  // Trend / comparative analysis — always full history, channel/brand
+  // filters applied, date-range picker ignored (see getFilteredForTrends).
+  const trendData = getFilteredForTrends();
+  const dailySeries   = buildDailySeries(trendData);
+  const weeklySeries  = buildWeeklySeries(trendData);
+  const monthlySeries = buildMonthlySeries(trendData);
+  const wow = windowComparison(trendData, 7);
+  const mom = windowComparison(trendData, 30);
+
+  function trendKPI(label, cur, prev, unit, invert) {
+    return `
+      <div class="kpi">
+        <div class="kpi-label">${label}</div>
+        <div class="kpi-value">${round1(cur)}${unit ? `<sup>${unit}</sup>` : ''}</div>
+        <div class="kpi-sub">${changeBadge(cur, prev, invert)} vs prior period</div>
+      </div>`;
+  }
+
+  const wowSection = !wow ? '' : `
+    <div class="section-label">Week-on-week ${wow.hasPrev ? '' : '<span style="color:var(--ink-3);font-weight:400;text-transform:none;">(partial — less than 14 days of history)</span>'}</div>
+    <div style="font-size:12px;color:var(--ink-3);margin:-6px 0 10px;">${formatDate(wow.curFrom)} – ${formatDate(wow.curTo)} vs ${formatDate(wow.prevFrom)} – ${formatDate(wow.prevTo)}</div>
+    <div class="kpi-grid">
+      ${trendKPI('Orders', wow.cur.orders, wow.prev.orders, '', false)}
+      ${trendKPI('Avg prep', wow.cur.avgPrep, wow.prev.avgPrep, 'min', true)}
+      ${trendKPI('Avg delivery', wow.cur.avgDeliv, wow.prev.avgDeliv, 'min', true)}
+      ${trendKPI('Avg E2E', wow.cur.avgE2E, wow.prev.avgE2E, 'min', true)}
+      ${trendKPI('Median prep', wow.cur.medPrep, wow.prev.medPrep, 'min', true)}
+      ${trendKPI('Median delivery', wow.cur.medDeliv, wow.prev.medDeliv, 'min', true)}
+    </div>`;
+
+  const momSection = !mom ? '' : `
+    <div class="section-label">Month-on-month ${mom.hasPrev ? '' : '<span style="color:var(--ink-3);font-weight:400;text-transform:none;">(partial — less than 60 days of history)</span>'}</div>
+    <div style="font-size:12px;color:var(--ink-3);margin:-6px 0 10px;">${formatDate(mom.curFrom)} – ${formatDate(mom.curTo)} vs ${formatDate(mom.prevFrom)} – ${formatDate(mom.prevTo)}</div>
+    <div class="kpi-grid">
+      ${trendKPI('Orders', mom.cur.orders, mom.prev.orders, '', false)}
+      ${trendKPI('Avg prep', mom.cur.avgPrep, mom.prev.avgPrep, 'min', true)}
+      ${trendKPI('Avg delivery', mom.cur.avgDeliv, mom.prev.avgDeliv, 'min', true)}
+      ${trendKPI('Avg E2E', mom.cur.avgE2E, mom.prev.avgE2E, 'min', true)}
+      ${trendKPI('Median prep', mom.cur.medPrep, mom.prev.medPrep, 'min', true)}
+      ${trendKPI('Median delivery', mom.cur.medDeliv, mom.prev.medDeliv, 'min', true)}
+    </div>`;
+
+  const weeklyTableRows = weeklySeries.map((w, i) => {
+    const prev = i > 0 ? weeklySeries[i-1] : null;
+    return `<tr>
+      <td style="font-weight:500" data-sort="${w.weekStart}">${formatDate(w.weekStart)}</td>
+      <td>${w.orders}</td>
+      <td>${round1(w.avgPrep)}</td>
+      <td>${round1(w.medPrep)}</td>
+      <td>${round1(w.avgDeliv)}</td>
+      <td>${round1(w.medDeliv)}</td>
+      <td>${round1(w.avgE2E)}</td>
+      <td>${prev ? changeBadge(w.avgPrep, prev.avgPrep, true) : '—'}</td>
+    </tr>`;
+  }).reverse().join('');
+
+  const monthlyTableRows = monthlySeries.map((m, i) => {
+    const prev = i > 0 ? monthlySeries[i-1] : null;
+    return `<tr>
+      <td style="font-weight:500" data-sort="${m.key}">${monthLabel(m.key)}</td>
+      <td>${m.orders}</td>
+      <td>${round1(m.avgPrep)}</td>
+      <td>${round1(m.medPrep)}</td>
+      <td>${round1(m.avgDeliv)}</td>
+      <td>${round1(m.medDeliv)}</td>
+      <td>${round1(m.avgE2E)}</td>
+      <td>${prev ? changeBadge(m.avgPrep, prev.avgPrep, true) : '—'}</td>
+    </tr>`;
+  }).reverse().join('');
+
+  const trendNote = `
+    <div class="view-note">Full history${chanVal === 'all' ? ', all channels' : ', ' + chanVal}${brandVal !== 'all' ? ' · ' + brandVal : ''} — not affected by the date range above. Channel and brand filters still apply.</div>`;
+
+  const compareView = `
+    <section class="view" data-view="compare">
+      ${trendNote}
+      ${wowSection}
+      ${momSection}
+    </section>`;
+
+  const trendsView = `
+    <section class="view" data-view="trends">
+      ${trendNote}
+      <div class="section-label">Trends</div>
+      <div class="card">
+        <div class="card-title">Prep, delivery &amp; E2E trend (7-day rolling average)</div>
+        <div class="chart-wrap" style="height:280px;"><canvas id="trendChart"></canvas></div>
+      </div>
+      <div class="card" style="margin-top:12px;">
+        <div class="card-title">Daily order volume (with 7-day rolling average)</div>
+        <div class="chart-wrap" style="height:240px;"><canvas id="volumeTrendChart"></canvas></div>
+      </div>
+    </section>`;
+
+  const summariesView = `
+    <section class="view" data-view="summaries">
+      ${trendNote}
+      <div class="section-label">Weekly summary</div>
+      <div class="card">
+        <div class="card-title">Most recent first</div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr>
+              <th>Week of</th><th>Orders</th><th>Avg prep</th><th>Med prep</th>
+              <th>Avg deliv.</th><th>Med deliv.</th><th>Avg E2E</th><th>Prep vs prior wk</th>
+            </tr></thead>
+            <tbody>${weeklyTableRows}</tbody>
+          </table>
+        </div>
+      </div>
+      <div class="section-label">Monthly summary</div>
+      <div class="card">
+        <div class="card-title">Most recent first</div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr>
+              <th>Month</th><th>Orders</th><th>Avg prep</th><th>Med prep</th>
+              <th>Avg deliv.</th><th>Med deliv.</th><th>Avg E2E</th><th>Prep vs prior mo.</th>
+            </tr></thead>
+            <tbody>${monthlyTableRows}</tbody>
+          </table>
+        </div>
+      </div>
+    </section>`;
+
+  // ── BUILD HTML ──
+  dash.innerHTML = `
+    <section class="view" data-view="overview">
+    <!-- KPIs -->
+    <div class="section-label">Overview</div>
+    <div class="kpi-grid">
+      <div class="kpi">
+        <div class="kpi-label">Total orders</div>
+        <div class="kpi-value">${data.length}</div>
+        <div class="kpi-sub">${escapeText(chanVal === 'all' ? 'All channels' : chanVal)}</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Avg prep time</div>
+        <div class="kpi-value">${round1(avg(preps))}<sup>min</sup></div>
+        <div class="kpi-sub">Clean avg: ${round1(avg(cleanPre))} min</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Avg delivery time</div>
+        <div class="kpi-value">${round1(avg(delivs))}<sup>min</sup></div>
+        <div class="kpi-sub">All orders</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Avg E2E</div>
+        <div class="kpi-value">${round1(avg(e2es))}<sup>min</sup></div>
+        <div class="kpi-sub">Prep + delivery</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Avg distance</div>
+        <div class="kpi-value">${round1(avg(dists))}<sup>km</sup></div>
+        <div class="kpi-sub">Per order</div>
+      </div>
+      <div class="kpi ${outliers.length ? 'alert' : ''}">
+        <div class="kpi-label">Flagged orders</div>
+        <div class="kpi-value">${outliers.length}</div>
+        <div class="kpi-sub">Prep outside 5–60 min or delivery under 5 min</div>
+      </div>
+    </div>
+
+    <!-- Channel + Hourly -->
+    <div class="section-label">Channels & demand</div>
+    <div class="card-grid-2">
+      <div class="card">
+        <div class="card-title">Orders by channel</div>
+        ${Object.entries(channels).map(([ch, v]) => `
+          <div class="ch-row">
+            <span class="ch-name">${escapeText(ch)}</span>
+            <div class="ch-bar-bg">
+              <div class="ch-bar-fill" style="width:${Math.round(v.orders.length/data.length*100)}%;background:${ch==='Uber Direct'?'#CC0000':'#127b79'};"></div>
+            </div>
+            <span class="ch-count">${v.orders.length}</span>
+          </div>
+        `).join('')}
+        <div class="ch-stats">
+          ${Object.entries(channels).map(([ch, v]) => `
+            <div>
+              <div class="ch-stat-label">${escapeText(ch)} avg prep</div>
+              <div class="ch-stat-value">${round1(avg(v.preps))} min</div>
+            </div>
+            <div>
+              <div class="ch-stat-label">${escapeText(ch)} avg delivery</div>
+              <div class="ch-stat-value">${round1(avg(v.delivs))} min</div>
+            </div>
+            <div>
+              <div class="ch-stat-label">${escapeText(ch)} avg E2E</div>
+              <div class="ch-stat-value">${round1(avg(v.e2es))} min</div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">Orders by hour</div>
+        <div class="heat-grid" role="img" aria-label="Order volume heatmap by hour">
+          ${Object.entries(hours).map(([h, n]) => `
+            <div class="heat-cell" title="${h}:00 — ${n} orders"
+              style="background:${heatColor(n,maxHour)};color:${n/maxHour>0.57?'#fff':'#101722'}">
+              ${n||''}
+            </div>
+          `).join('')}
+        </div>
+        <div class="heat-labels">
+          ${Object.keys(hours).map(h => `<div class="heat-label">${h}</div>`).join('')}
+        </div>
+        <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">
+          <div class="ch-stats">
+            <div>
+              <div class="ch-stat-label">Peak hour</div>
+              <div class="ch-stat-value">${Object.entries(hours).sort((a,b)=>b[1]-a[1])[0][0]}:00</div>
+            </div>
+            <div>
+              <div class="ch-stat-label">Peak volume</div>
+              <div class="ch-stat-value">${maxHour} orders</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    </section>
+    <section class="view" data-view="delays">
+    <!-- Hourly delays -->
+    <div class="section-label">Delay hotspots by hour</div>
+    <div class="card">
+      <div class="card-title">Avg prep &amp; delivery time per hour — hours above daily average are highlighted</div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th>Hour</th>
+            <th>Orders</th>
+            <th>Avg prep (min)</th>
+            <th>Avg delivery (min)</th>
+            <th>Combined (min)</th>
+            <th>Status</th>
+          </tr></thead>
+          <tbody>
+          ${hourlyRows.map(r => {
+            const bothHigh = r.prepDelay && r.delivDelay;
+            const eitherHigh = r.prepDelay || r.delivDelay;
+            return `<tr style="background:${bothHigh ? '#FFF5F5' : 'transparent'}">
+              <td style="font-weight:500">${r.hour}:00</td>
+              <td>${r.orders}</td>
+              <td style="color:${r.prepDelay ? 'var(--red-dark)' : 'var(--ink)'}; font-weight:${r.prepDelay ? '600' : '400'}">${r.avgPrep} ${r.prepDelay ? '▲' : ''}</td>
+              <td style="color:${r.delivDelay ? 'var(--red-dark)' : 'var(--ink)'}; font-weight:${r.delivDelay ? '600' : '400'}">${r.avgDeliv} ${r.delivDelay ? '▲' : ''}</td>
+              <td style="font-weight:500">${round1(r.avgPrep + r.avgDeliv)}</td>
+              <td>${bothHigh ? '<span class="badge badge-red">Both delayed</span>' : r.prepDelay ? '<span class="badge badge-red">Prep slow</span>' : r.delivDelay ? '<span class="badge badge-blue">Delivery slow</span>' : '<span style="color:var(--ink-3);font-size:11px">Normal</span>'}</td>
+            </tr>`;
+          }).join('')}
+          </tbody>
+        </table>
+      </div>
+      <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border);display:flex;gap:24px;font-size:12px;color:var(--ink-3);">
+        <span>▲ above daily average &nbsp;·&nbsp; Daily avg prep: <strong style="color:var(--ink)">${overallAvgPrep} min</strong></span>
+        <span>Daily avg delivery: <strong style="color:var(--ink)">${overallAvgDeliv} min</strong></span>
+      </div>
+    </div>
+
+    <!-- Distributions -->
+    <div class="section-label">Time distributions</div>
+    <div class="card-grid-2">
+      <div class="card">
+        <div class="card-title">Prep time (minutes)</div>
+        <div class="chart-wrap"><canvas id="prepChart"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Delivery time (minutes)</div>
+        <div class="chart-wrap"><canvas id="delivChart"></canvas></div>
+      </div>
+    </div>
+
+    </section>
+    <section class="view" data-view="orders">
+    <!-- Flagged outliers -->
+    <div class="section-label">Flagged orders ${outliers.length ? `<span style="color:var(--red);margin-left:6px;">${outliers.length} flagged</span>` : ''}</div>
+    <div class="card">
+      ${outliers.length === 0
+        ? '<div class="empty" style="padding:24px"><strong>No flagged orders</strong>All prep and delivery times are within expected ranges.</div>'
+        : `<div class="table-wrap"><table>
+        <thead><tr>
+          <th>Order ID</th><th>Brand</th><th>Date</th>
+          <th>Prep (min)</th><th>Delivery (min)</th><th>Channel</th><th>Flag</th>
+        </tr></thead>
+        <tbody>
+        ${outliers.map(r => {
+          const flags = [];
+          if (r['Prep Time'] > 60) flags.push('<span class="badge badge-red">Prep &gt; 60 min</span>');
+          if ((r['Prep Time'] != null && r['Prep Time'] < 5))  flags.push('<span class="badge badge-red">Prep &lt; 5 min</span>');
+          if ((r['Delivery Time'] != null && r['Delivery Time'] < 5)) flags.push('<span class="badge badge-blue">Delivery &lt; 5 min</span>');
+          return `<tr>
+            <td class="mono">${escapeText(r['Order ID'])}</td>
+            <td>${escapeText(r['Brand Name'] || '—')}</td>
+            <td>${r['Order Date']}</td>
+            <td>${r['Prep Time'] ?? '—'}</td>
+            <td>${r['Delivery Time'] ?? '—'}</td>
+            <td>${escapeText(r['Delivery Channel'])}</td>
+            <td>${flags.join(' ')}</td>
+          </tr>`;
+        }).join('')}
+        </tbody></table></div>`
+      }
+    </div>
+
+    <!-- Brand table -->
+    <div class="section-label">Top brands by volume</div>
+    <div class="card">
+      <div class="brands">
+        ${topBrands.map((b, i) => `
+          <div class="brand-row">
+            <span class="brand-rank">${i+1}</span>
+            <span class="brand-name">${escapeText(b.name)}</span>
+            <span class="brand-orders">${b.count} orders</span>
+            <span class="brand-prep" style="color:${b.avgPrep>30?'var(--red-dark)':'var(--ink)'}">${b.avgPrep} min</span>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+
+    </section>
+    ${compareView}
+    ${trendsView}
+    ${summariesView}
+  `;
+  const fc = document.getElementById('flag-count');
+  if (fc) fc.textContent = outliers.length || '';
+  applyView();
+
+  dash.querySelectorAll('table').forEach(enableSorting);
+  dash.querySelectorAll('canvas').forEach(canvas => {
+    canvas.setAttribute('role','img');
+    canvas.setAttribute('aria-label', canvas.closest('.card').querySelector('.card-title')?.textContent || canvas.id);
+    if (!window.Chart) canvas.parentElement.textContent = 'Chart unavailable. Check your connection and reload.';
+  });
+  if (!window.Chart) return;
+  chartFrame = requestAnimationFrame(() => {
+    distChart('prepChart', preps, '#CC0000');
+    distChart('delivChart', delivs, '#CC0000');
+    trendLineChart('trendChart', dailySeries);
+    volumeTrendChart('volumeTrendChart', dailySeries);
+  });
+}
+
+// ─────────────────────────────────────────────
+//  SIDE NAV / VIEWS
+// ─────────────────────────────────────────────
+const VIEWS = ['overview','delays','orders','compare','trends','summaries'];
+let activeView = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'overview';
+
+function applyView() {
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.dataset.view === activeView));
+  document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.view === activeView));
+  document.querySelectorAll('.nav-item').forEach(button => {
+    button.setAttribute('aria-pressed', String(button.dataset.view === activeView));
+  });
+  // Charts created while hidden have no size — resize once visible
+  requestAnimationFrame(() => Object.values(chartInstances).forEach(c => c && c.resize && c.resize()));
+}
+
+function setView(name) {
+  activeView = name;
+  history.replaceState(null, '', '#' + name);
+  applyView();
+  const nav = document.getElementById('sidenav');
+  const current = nav.querySelector('.active');
+  if (nav.scrollWidth > nav.clientWidth) nav.scrollLeft += current.getBoundingClientRect().left - 12;
+  window.scrollTo({ top: 0 });
+}
+
+document.getElementById('sidenav').addEventListener('click', e => {
+  const btn = e.target.closest('.nav-item');
+  if (btn) setView(btn.dataset.view);
+});
+
+// ─────────────────────────────────────────────
+//  EVENTS
+// ─────────────────────────────────────────────
+document.getElementById('date-from').addEventListener('change', render);
+document.getElementById('date-to').addEventListener('change', render);
+document.getElementById('channel-filter').addEventListener('change', render);
+document.getElementById('brand-filter').addEventListener('change', render);
+
+document.getElementById('date-clear').addEventListener('click', () => {
+  document.getElementById('date-from').value = '';
+  document.getElementById('date-to').value   = '';
+  render();
+});
+
+// ── CSV DOWNLOAD ──
+document.getElementById('dl-csv').addEventListener('click', () => {
+  const data = getFiltered();
+  if (!data.length) return;
+  const cols = ['Order Date','Day','Order ID','Brand Name','Delivery Distance','Order Hour','Prep Time','Delivery Time','E2E','Delivery Channel'];
+  const rows = [cols.join(',')];
+  data.forEach(r => {
+    rows.push(cols.map(c => {
+      const v = r[c] ?? '';
+      return '"' + String(v).replaceAll('"', '""') + '"';
+    }).join(','));
+  });
+  const blob = new Blob([rows.join('\n')], { type: 'text/csv' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  const from = document.getElementById('date-from').value;
+  const to   = document.getElementById('date-to').value;
+  const label = (from && to && from !== to) ? from+'_to_'+to : (from || 'all-dates');
+  a.href     = url;
+  a.download = 'ando-metrics-'+label+'.csv';
+  a.click();
+  URL.revokeObjectURL(url);
+});
+
+// ── PRINT / PDF ──
+document.getElementById('dl-print').addEventListener('click', () => window.print());
+
+// ─────────────────────────────────────────────
+//  BOOT
+// ─────────────────────────────────────────────
+window.addEventListener('hashchange', () => {
+  activeView = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'overview';
+  applyView();
+});
+loadAll();
+</script>
+</body>
+</html>
