@@ -386,14 +386,6 @@ let DATA_FILES = [
   'data/2026-06-29.json',
   'data/2026-06-30.json',
   'data/2026-07-01.json',
-  'data/2026-07-02.json',
-  'data/2026-07-03.json',
-  'data/2026-07-04.json',
-  'data/2026-07-05.json',
-  'data/2026-07-06.json',
-  'data/2026-07-07.json',
-  'data/2026-07-08.json',
-  'data/2026-07-09.json',
   'data/2026-07-10.json',
   'data/2026-07-11.json',
   'data/2026-07-12.json',
@@ -639,13 +631,20 @@ async function loadAll() {
       } catch { return null; }
     }));
     ALL_DATA = results.filter(Boolean).flat();
+    // Reconcile legacy store labels before filters, exports and aggregates.
+    const aliases = new Map([['Zarda Cafe','Zarda Café'],['Zarda Caf�','Zarda Café'],['Enjoy Caf� by Ando','Enjoy Café by Ando']]);
     for (const row of ALL_DATA) {
+      const name = String(row['Brand Name'] ?? '').trim().replace(/\s+/g,' ').replace(/[. ]+$/, '');
+      row['Brand Name'] = aliases.get(name) || name;
       if (row['Delivery Time'] >= 180 || row.Stale) {
         row.Stale = true;
         row['Delivery Time'] = row.E2E = null;
       }
       if (row.Scheduled) row['Prep Time'] = row.E2E = null;
     }
+    const alphabetical = new Intl.Collator('en', {sensitivity:'base'});
+    ALL_DATA.sort((a,b) => alphabetical.compare(a['Brand Name'],b['Brand Name']) ||
+      a['Order Date'].localeCompare(b['Order Date']) || a['Order Hour'] - b['Order Hour']);
     const missing = DATA_FILES.filter((_,i) => !results[i]);
     showCoverage(missing);
     if (!ALL_DATA.length) {
@@ -682,7 +681,7 @@ function populateDateFilter() {
 }
 
 function populateBrandFilter() {
-  const brands = [...new Set(ALL_DATA.map(r => r['Brand Name']))].filter(Boolean).sort();
+  const brands = [...new Set(ALL_DATA.map(r => r['Brand Name']))].filter(Boolean).sort((a,b) => a.localeCompare(b,'en',{sensitivity:'base'}));
   const sel = document.getElementById('brand-filter');
   // Clear all except "All brands"
   while (sel.options.length > 1) sel.remove(1);
