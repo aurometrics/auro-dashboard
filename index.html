@@ -641,9 +641,21 @@ async function loadAll() {
     ALL_DATA = results.filter(Boolean).flat();
     // Reconcile legacy store labels before filters, exports and aggregates.
     const aliases = new Map([['Zarda Cafe','Zarda Café'],['Zarda Caf�','Zarda Café'],['Enjoy Caf� by Ando','Enjoy Café by Ando']]);
+    const storeNames = new Map(Object.entries({
+      "chiking": "Chicking",
+      "chicking": "Chicking",
+      "shabana n more": "Nazir Bbq and Pan House",
+      "nazir bbq and pan house": "Nazir Bbq and Pan House",
+      "mike's cafe": "Mike's Cafe",
+      "mikes cafe": "Mike's Cafe",
+      "mike's café": "Mike's Cafe",
+      "mike�s cafe": "Mike's Cafe",
+      "mikeâ€™s cafe": "Mike's Cafe"
+}));
     for (const row of ALL_DATA) {
       const name = String(row['Brand Name'] ?? '').trim().replace(/\s+/g,' ').replace(/[. ]+$/, '');
-      row['Brand Name'] = aliases.get(name) || name;
+      const key = name.toLowerCase().replace(/[’‘ʼ]/g, "'"); 
+      row['Brand Name'] = storeNames.get(key) || aliases.get(name) || name;
       if (row['Delivery Time'] >= 180 || row.Stale) {
         row.Stale = true;
         row['Delivery Time'] = row.E2E = null;
