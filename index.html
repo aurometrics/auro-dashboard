@@ -160,7 +160,7 @@
   .brand-prep { font-size: 12px; font-weight: 500; color: var(--ink); }
 
   /* ── HOURLY HEAT ── */
-  .heat-grid { display: grid; grid-template-columns: repeat(13, 1fr); gap: 4px; }
+  .heat-grid { display: grid; grid-template-columns: repeat(24, 1fr); gap: 4px; }
   .heat-cell {
     aspect-ratio: 1;
     border-radius: 4px;
@@ -170,7 +170,7 @@
     transition: transform .15s;
   }
   .heat-cell:hover { transform: scale(1.1); }
-  .heat-labels { display: grid; grid-template-columns: repeat(13, 1fr); gap: 4px; margin-top: 4px; }
+  .heat-labels { display: grid; grid-template-columns: repeat(24, 1fr); gap: 4px; margin-top: 4px; }
   .heat-label { font-size: 10px; color: var(--ink-3); text-align: center; }
 
 
@@ -269,7 +269,7 @@
   tbody tr:nth-child(even) td { background: #23395706; }
   tbody tr:hover td { background: #deedff; }
   .card:has(.heat-grid) { overflow-x: auto; }
-  .heat-grid,.heat-labels { min-width: 372px; }
+  .heat-grid,.heat-labels { min-width: 695px; }
   @media (max-width: 1310px) {
     .kpi-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
   }
@@ -338,6 +338,7 @@
   <select id="channel-filter">
     <option value="all">All channels</option>
     <option value="Uber Direct">Uber Direct</option>
+    <option value="Glovo Courier">Glovo Courier</option>
     <option value="Ando Fleet">Ando Fleet</option>
   </select>
 
@@ -381,7 +382,7 @@
 // ─────────────────────────────────────────────
 //  CONFIG — list every data file you add here
 // ─────────────────────────────────────────────
-const DATA_FILES = [
+let DATA_FILES = [
   'data/2026-06-29.json',
   'data/2026-06-30.json',
   'data/2026-07-01.json',
@@ -608,6 +609,14 @@ function showCoverage(missing) {
 
 async function loadAll() {
   try {
+    // Keep the pre-manifest archive accessible during migration.
+    const manifest = await fetch('data/index.json', {cache:'no-store'});
+    if (!manifest.ok) throw Error('Upload data/index.json with the daily files.');
+    const dates = await manifest.json();
+    if (!Array.isArray(dates) || !dates.every(d => /^\d{4}-\d{2}-\d{2}$/.test(d))) {
+      throw Error('Invalid data/index.json');
+    }
+    DATA_FILES = [...new Set([...DATA_FILES,...dates.map(day => 'data/'+day+'.json')])];
     const results = await Promise.all(DATA_FILES.map(async file => {
       try {
         const response = await fetch(file);
@@ -622,6 +631,13 @@ async function loadAll() {
       } catch { return null; }
     }));
     ALL_DATA = results.filter(Boolean).flat();
+    for (const row of ALL_DATA) {
+      if (row['Delivery Time'] >= 180 || row.Stale) {
+        row.Stale = true;
+        row['Delivery Time'] = row.E2E = null;
+      }
+      if (row.Scheduled) row['Prep Time'] = row.E2E = null;
+    }
     const missing = DATA_FILES.filter((_,i) => !results[i]);
     showCoverage(missing);
     if (!ALL_DATA.length) {
@@ -687,8 +703,11 @@ function getFiltered() {
 // ─────────────────────────────────────────────
 //  HELPERS
 // ─────────────────────────────────────────────
-const avg = arr => arr.length ? arr.reduce((a,b) => a+b, 0) / arr.length : 0;
-const round1 = n => Math.round(n * 10) / 10;
+function avg(arr) {
+  const valid = arr.filter(Number.isFinite);
+  return valid.length ? valid.reduce((a,b) => a+b,0) / valid.length : null;
+}
+const round1 = n => Number.isFinite(n) ? Math.round(n * 10) / 10 : '—';
 
 function formatDate(iso) {
   const [y,m,d] = iso.split('-');
@@ -710,7 +729,7 @@ function heatColor(val, max) {
 // ─────────────────────────────────────────────
 function median(arr) {
   const vals = arr.filter(v => v != null).slice().sort((a,b) => a-b);
-  if (!vals.length) return 0;
+  if (!vals.length) return null;
   const mid = Math.floor(vals.length / 2);
   return vals.length % 2 ? vals[mid] : (vals[mid-1] + vals[mid]) / 2;
 }
@@ -751,7 +770,7 @@ function rollingAvg(values, window) {
 }
 
 function pctChange(cur, prev) {
-  if (!prev) return null;
+  if (!prev || !Number.isFinite(cur)) return null;
   return ((cur - prev) / prev) * 100;
 }
 
@@ -1019,7 +1038,7 @@ function render() {
   const dists    = data.map(r => r['Delivery Distance']).filter(v => v != null);
   const cleanPre = preps.filter(v => v >= 5 && v <= 60);
 
-  const outliers = data.filter(r => r['Prep Time'] > 60 || (r['Prep Time'] != null && r['Prep Time'] < 5) || (r['Delivery Time'] != null && r['Delivery Time'] < 5));
+  const outliers = data.filter(r => r.Stale || r.Watch || r['Prep Time'] > 60 || (r['Prep Time'] != null && r['Prep Time'] < 5) || (r['Delivery Time'] != null && r['Delivery Time'] < 5));
 
   // Channel breakdown
   const channels = Object.create(null);
@@ -1047,13 +1066,13 @@ function render() {
 
   // Hourly volume
   const hours = {};
-  for (let h = 10; h <= 22; h++) hours[h] = 0;
+  for (let h = 0; h <= 23; h++) hours[h] = 0;
   data.forEach(r => { if (hours[r['Order Hour']] !== undefined) hours[r['Order Hour']]++; });
   const maxHour = Math.max(0,...Object.values(hours));
 
   // Hourly delay analysis
   const hourlyStats = {};
-  for (let h = 10; h <= 22; h++) hourlyStats[h] = { preps:[], delivs:[] };
+  for (let h = 0; h <= 23; h++) hourlyStats[h] = { preps:[], delivs:[] };
   data.forEach(r => {
     const h = r['Order Hour'];
     if (hourlyStats[h]) {
@@ -1064,10 +1083,10 @@ function render() {
   const overallAvgPrep  = round1(avg(preps));
   const overallAvgDeliv = round1(avg(delivs));
   const hourlyRows = Object.entries(hourlyStats)
-    .filter(([, v]) => v.preps.length > 0)
+    .filter(([, v]) => v.preps.length + v.delivs.length > 0)
     .map(([h, v]) => ({
       hour:       parseInt(h),
-      orders:     v.preps.length,
+      orders:     hours[h],
       avgPrep:    round1(avg(v.preps)),
       avgDeliv:   round1(avg(v.delivs)),
       prepDelay:  round1(avg(v.preps))  > overallAvgPrep,
@@ -1234,11 +1253,22 @@ function render() {
       <div class="kpi ${outliers.length ? 'alert' : ''}">
         <div class="kpi-label">Flagged orders</div>
         <div class="kpi-value">${outliers.length}</div>
-        <div class="kpi-sub">Prep outside 5–60 min or delivery under 5 min</div>
+        <div class="kpi-sub">Time exceptions and watches</div>
       </div>
     </div>
 
     <!-- Channel + Hourly -->
+    <div class="section-label">Target achievement</div>
+    <div class="card-grid-3">
+      ${[['Prep Time',18],['Delivery Time',15],['E2E',35]].map(([field,target]) => {
+        const times = data.map(r => r[field]).filter(Number.isFinite);
+        const met = times.filter(n => n <= target).length;
+        return `<div class="card"><div class="card-title">${field} ≤ ${target} min</div>
+          <div class="kpi-value">${times.length ? round1(100*met/times.length)+'%' : '—'}</div>
+          <div class="kpi-sub">${met} of ${times.length} measured · Median ${round1(median(times))} min</div></div>`;
+      }).join('')}
+    </div>
+    <p class="view-note">Scheduled orders exclude prep and E2E. Delivery times of 180 minutes or more exclude delivery and E2E. Earlier exports may lack scheduling flags.</p>
     <div class="section-label">Channels & demand</div>
     <div class="card-grid-2">
       <div class="card">
@@ -1363,6 +1393,8 @@ function render() {
         <tbody>
         ${outliers.map(r => {
           const flags = [];
+          if (r.Stale) flags.push('<span class="badge badge-red">Stale ≥180 min</span>');
+          if (r.Watch) flags.push('<span class="badge badge-blue">Watch 90–179 min</span>');
           if (r['Prep Time'] > 60) flags.push('<span class="badge badge-red">Prep &gt; 60 min</span>');
           if ((r['Prep Time'] != null && r['Prep Time'] < 5))  flags.push('<span class="badge badge-red">Prep &lt; 5 min</span>');
           if ((r['Delivery Time'] != null && r['Delivery Time'] < 5)) flags.push('<span class="badge badge-blue">Delivery &lt; 5 min</span>');
@@ -1468,7 +1500,7 @@ document.getElementById('date-clear').addEventListener('click', () => {
 document.getElementById('dl-csv').addEventListener('click', () => {
   const data = getFiltered();
   if (!data.length) return;
-  const cols = ['Order Date','Day','Order ID','Brand Name','Delivery Distance','Order Hour','Prep Time','Delivery Time','E2E','Delivery Channel'];
+  const cols = ['Order Date','Day','Order ID','Brand Name','Delivery Distance','Order Hour','Prep Time','Delivery Time','E2E','Delivery Channel','Source','Basket','Scheduled','Stale','Watch'];
   const rows = [cols.join(',')];
   data.forEach(r => {
     rows.push(cols.map(c => {
